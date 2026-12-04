@@ -1,0 +1,98 @@
+# Especificación de Requisitos — App de Pedidos "Totopos"
+
+## 1. Contexto del Proyecto y Operación
+
+Totopos es una hamburguesería estilo *smash* que busca digitalizar su toma de pedidos y control operativo.
+
+* **Flujo actual (As-Is):** Los pedidos ingresan por WhatsApp, se transcriben a mano en papel y se pasan a cocina detallando personalizaciones (ingredientes quitados), dips, bebidas, total y modalidad de entrega.
+* **Objetivo (To-Be):** Reemplazar el flujo manual por una aplicación web rápida y sin fricción donde el cliente arme su pedido, el local controle demoras y stock diario en tiempo real, y los pedidos se impriman automáticamente en comandas por duplicado.
+* **Perfil de usuarios y dispositivos:** Se estima que el ~98% de los clientes accederá desde el celular; internamente, todo el equipo del local utiliza **iPhones (iOS)** y actualmente **no cuenta con computadora**, aunque evalúan sumar una PC a futuro.
+* **Infraestructura actual:** El local opera actualmente con Wi-Fi compartido de un comercio vecino con señal muy débil (evalúan contratar internet propio). Buscan incorporar una impresora térmica para tickets.
+* **Referencia funcional:** Similar al flujo de entrada de `fogoncito.com.ar`, donde la primera pantalla informa la demora actual en tiempo real y ofrece acceso directo al menú y modalidades (retiro/delivery), todo controlado desde un panel administrativo.
+
+
+
+---
+
+## 2. Reglas de Negocio (Lógica de Dominio)
+
+* **Stock diario basado en insumos (no por variedad fija):** Todos los días, antes de abrir, el local carga su stock de materia prima del día:
+* **Carne:** Carne molida fresca porcionada en bolitas de **100 g** para *smash* (ej. 15 kg = 150 medallones; 10 kg = 100 medallones).
+* **Pan:** Cargado por unidades (ej. 100 panes).
+
+
+* **Descuento automático por composición:** El stock disponible de hamburguesas es dinámico y depende de la cantidad de medallones que pida cada cliente:
+* Hamburguesa **Simple** descuenta **1 bolita de carne + 1 pan**.
+* Hamburguesa **Doble** descuenta **2 bolitas de carne + 1 pan**.
+* Hamburguesa **Triple** descuenta **3 bolitas de carne + 1 pan**.
+
+
+* **Tamaños habilitados por variedad:** Las variedades **Cheese** y **Clásica** solo se venden en versión **Simple** (1 medallón); el resto de las variedades se ofrecen en versión **Doble** y **Triple**. *(Recomendación para el agente: modelar los tamaños permitidos como un campo configurable por producto en base de datos, con estas reglas cargadas por defecto).*
+* **Emisión de comandas por duplicado:** Cada pedido confirmado debe generar dos copias físicas en impresora térmica: una para caja/recepción y otra para cocina.
+
+
+
+---
+
+## 3. Requisitos Funcionales (RF)
+
+### Módulo Cliente (Storefront Web)
+
+* **RF-01 Estado del local en tiempo real:** Mostrar en la pantalla principal la demora estimada actual y la disponibilidad vigente de Delivery y Retiro en local.
+* **RF-02 Catálogo dinámico:** Listar hamburguesas, promociones, bebidas y agregados/dips, reflejando en tiempo real productos pausados o tamaños agotados según el stock de carne y pan.
+* **RF-03 Personalización rápida de hamburguesas:** Permitir seleccionar variedad, tamaño permitido (Simple, Doble o Triple) y **quitar ingredientes a gusto** por unidad (ej. sin tomate, sin cebolla), además de sumar bebidas y agregados.
+* **RF-04 Modalidad de entrega y ubicación:** Permitir elegir entre **Retiro en local** o **Delivery**. Para delivery, solicitar dirección escrita y ubicación GPS (para facilitar la llegada del repartidor).
+* **RF-05 Contacto y medio de pago:** Capturar el número de teléfono del cliente y la forma de pago elegida antes de finalizar el pedido.
+* **RF-06 Confirmación vía WhatsApp:** Al confirmar el pedido, disparar un mensaje automático (o flujo asistido por WhatsApp) al teléfono del cliente confirmando la recepción, informando la demora aproximada y dejando el canal abierto por si el local necesita solicitarle la ubicación exacta por WhatsApp.
+* **RF-07 Seguimiento de estado:** Permitir que el cliente visualice el estado de su pedido y la demora actualizada en tiempo real.
+
+
+
+### Módulo Administrador (Panel de Control)
+
+* **RF-08 Control operativo en vivo:** Permitir modificar en tiempo real el tiempo de demora general, habilitar/deshabilitar el servicio de Delivery y pausar/reactivar variedades o productos agotados con efecto inmediato en la tienda.
+* **RF-09 Carga de stock diario:** Proveer una vista rápida de apertura de jornada para ingresar el stock del día en unidades de bolitas de carne (o su equivalente en kg, convirtiendo automáticamente `1 kg = 10 medallones de 100 g`), unidades de pan, bebidas y agregados.
+* **RF-10 Motor de descuento de inventario:** Descontar automáticamente medallones y panes con cada pedido procesado y bloquear opciones que superen el stock restante (ej. si quedan 2 medallones, deshabilitar opciones Triples pero mantener Simples y Dobles).
+* **RF-11 Gestión de menú (CRUD):** Permitir crear, editar y desactivar hamburguesas (incluyendo sus ingredientes removibles y tamaños habilitados), promociones, bebidas y agregados.
+* **RF-12 Gestión de pedidos entrantes:** Listar pedidos en tiempo real con todo el detalle operativo (variedades, tamaños, ingredientes quitados por unidad, dips, bebidas, total, forma de pago, modalidad y dirección/GPS) y permitir cambiar su estado.
+
+
+
+### Módulo de Impresión
+
+* **RF-13 Impresión térmica en duplicado:** Al recibir/confirmar un pedido, generar un ticket formateado para impresora térmica con el desglose completo de ítems y exclusiones de ingredientes, permitiendo imprimir **2 copias** (Caja y Cocina).
+
+
+
+---
+
+## 4. Requisitos No Funcionales (RNF)
+
+* **RNF-01 Diseño Mobile-First y Responsive:** La tienda debe optimizarse prioritariamente para pantallas móviles (~98% del tráfico), y el panel administrativo debe ser 100% operable desde **iPhone (Safari/PWA)** y escalar correctamente a navegadores de escritorio (PC).
+
+
+* **RNF-02 Experiencia de usuario (UX) sin fricción:** El flujo de compra debe ser lineal, mínimo y directo (elegir burger → tamaño → quitar ingredientes → delivery/retiro → pago), evitando pasos innecesarios, encuestas o pantallas sobrecargadas.
+
+
+* **RNF-03 Identidad visual y animaciones:** Respetar estrictamente la temática y paleta de colores de **Totopos**, utilizando únicamente animaciones mínimas y livianas que no penalicen el rendimiento.
+
+
+* **RNF-04 Sincronización en tiempo real:** Los cambios de demora, pausado de productos, estados de pedido y stock deben reflejarse sin recargar la página (WebSockets, SSE o suscripciones realtime).
+
+
+* **RNF-05 Atomicidad de stock:** El descuento de bolitas de carne y panes debe ejecutarse mediante transacciones atómicas en el backend para evitar sobreventas ante pedidos concurrentes.
+* **RNF-06 Resiliencia ante baja conectividad:** Dado el entorno de Wi-Fi inestable del local, la aplicación debe minimizar el peso de los payloads, soportar reconexión automática del panel y mostrar indicadores claros de estado de conexión.
+
+
+* **RNF-07 Compatibilidad de impresión con iOS:** La solución de impresión térmica debe contemplar la operación inicial exclusivamente desde iPhones (ej. impresora térmica de red/Wi-Fi o Bluetooth con soporte iOS, o un micro-servicio local/puente de impresión si incorporan PC).
+
+
+
+---
+
+## 5. Puntos Abiertos para Definir antes de Implementar
+
+* **Momento del descuento de stock:** Definir si el inventario se descuenta apenas el cliente envía el pedido (con reversión si se cancela) o recién cuando caja lo acepta.
+* **Integración de WhatsApp:** Definir si la confirmación automática usará WhatsApp Business API (Cloud API / proveedor) o un enlace prearmado (`wa.me`) gestionado desde el panel.
+* **Medio de pago:** Confirmar si el pago es solo informativo (ej. "Efectivo", "Transferencia" con alias en pantalla) o si requiere pasarela online (ej. Mercado Pago).
+* **Arquitectura de impresión:** Confirmar modelo de impresora térmica a adquirir (Wi-Fi/Ethernet vs. USB/Bluetooth) para definir si se imprime vía ESC/POS en red local, AirPrint o puente en PC.
